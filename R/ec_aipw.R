@@ -288,6 +288,7 @@ setMethod("estimate", "ec_aipw_method", function(method, data, outcomes,
   # drop columns that glm() and lm() aliased (coefficient NA), as the fits do
   X_ps <- model.matrix(core$ps_model)
   X_ps <- X_ps[, !is.na(coef(core$ps_model)), drop = FALSE]
+  X_ps <- .orthonormalize_design(X_ps)
   n_ps <- ncol(X_ps)
 
   # bread: ps block----
@@ -313,7 +314,7 @@ setMethod("estimate", "ec_aipw_method", function(method, data, outcomes,
   Y0_model_mats <- lapply(core$Y0_models, \(m) {
     tt <- delete.response(terms(m))
     X <- model.matrix(tt, model.frame(tt, df, xlev = m$xlevels))
-    X[, !is.na(coef(m)), drop = FALSE]
+    .orthonormalize_design(X[, !is.na(coef(m)), drop = FALSE])
   })
   n_outcome <- sum(vapply(Y0_model_mats, ncol, integer(1)))
 
@@ -367,6 +368,20 @@ setMethod("estimate", "ec_aipw_method", function(method, data, outcomes,
     matrix(0, nrow = n_time, ncol = n_ps + n_outcome)
   )
   sqrt(diag(coef_mat %*% sigma %*% t(coef_mat) / N))
+}
+
+#' orthonormalize a full-rank design matrix for the sandwich calculation.
+#' replacing X with Q * sqrt(nrow(X)) is an invertible reparameterization of
+#' the nuisance parameters, which preserves c' Sigma c while keeping A_mat
+#' well-conditioned regardless of covariate scale.
+#' @param X numeric design matrix (N x p) of full column rank.
+#' @return numeric matrix with orthogonal columns of root-mean-square 1.
+#' @noRd
+.orthonormalize_design <- function(X) {
+  if (ncol(X) == 0L) {
+    return(X)
+  }
+  qr.Q(qr(X, LAPACK = TRUE)) * sqrt(nrow(X))
 }
 
 #' bootstrap statistic for EC-AIPW. called by boot::boot on each resample.

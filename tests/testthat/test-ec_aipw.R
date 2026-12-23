@@ -78,3 +78,14 @@ test_that("the ec_aipw() SE uses the outcome model from the point estimate", {
     fit("y1 ~ b1 + b2 + b3", c(covs, "b1", "b2", "b3"))
   )
 })
+
+test_that("ec_aipw() is invariant to multiplying a covariate by 1e5", {
+  ps <- "S ~ x1 + x2 + x3 + x4 + x5"
+  of <- paste(c("y1", "y2"), "~ x1 + x2 + x3 + x4 + x5")
+  big <- SyntheticData
+  big$x5 <- big$x5 * 1e5
+  expect_equal(
+    run_primary(big, ec_aipw(ps, of)),
+    run_primary(SyntheticData, ec_aipw(ps, of))
+  )
+})
